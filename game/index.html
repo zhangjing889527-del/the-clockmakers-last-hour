@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Clockmaker's Last Hour — an escape room</title>
+<meta name="description" content="A complete, original, offline escape room game. One room, three locks, thirteen minutes to midnight.">
+<link rel="icon" href="data:,">
+<style>
+:root{
+  --ink:#f3e9d2; --ink-dim:#c9b992; --gold:#e8b34b; --gold2:#b97f26;
+  --teal:#123c3a; --teal2:#0b2726; --wood:#5a3a22; --wood2:#3c2614;
+  --panel:rgba(16,30,29,.92); --line:rgba(232,179,75,.45);
+  --ruby:#c0392b; --amber:#e39a2d; --violet:#7d5ba6; --aqua:#2e8b8b;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:"Segoe UI",system-ui,-apple-system,Helvetica,Arial,sans-serif;
+  background:radial-gradient(1200px 700px at 50% -10%,#1d4a47 0%,#0a1f1e 55%,#050f0f 100%);
+  color:var(--ink);display:flex;flex-direction:column;align-items:center;
+  min-height:100vh;padding:14px 16px 12px;overflow-x:hidden;
+}
+button{font-family:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+
+/* ---------- header ---------- */
+header{width:min(1560px,100%);display:flex;align-items:center;gap:18px;padding:2px 4px 12px}
+.title{flex:1;min-width:0}
+.title h1{
+  font-family:Georgia,"Times New Roman",serif;font-weight:600;letter-spacing:.04em;
+  font-size:clamp(22px,3vw,36px);line-height:1.05;color:var(--ink);
+  text-shadow:0 2px 18px rgba(0,0,0,.6);
+}
+.title h1 em{color:var(--gold);font-style:italic}
+.title p{color:var(--ink-dim);font-size:13.5px;margin-top:3px;letter-spacing:.06em;text-transform:uppercase}
+.hud{display:flex;align-items:center;gap:10px}
+.chip{
+  background:var(--panel);border:1px solid var(--line);border-radius:12px;
+  padding:8px 14px;text-align:center;min-width:96px;box-shadow:0 6px 20px rgba(0,0,0,.35);
+}
+.chip .k{font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--ink-dim)}
+.chip .v{font-family:Georgia,serif;font-size:21px;color:var(--gold);line-height:1.15}
+.locks{display:flex;gap:7px;justify-content:center;padding-top:2px}
+.lockdot{width:17px;height:17px;border-radius:50%;border:2px solid var(--gold2);
+  display:grid;place-items:center;font-size:10px;color:#0b2726;background:transparent;transition:all .5s}
+.lockdot.open{background:var(--gold);box-shadow:0 0 12px rgba(232,179,75,.8)}
+.hbtn{
+  background:linear-gradient(180deg,#1e4a47,#123231);color:var(--ink);
+  border:1px solid var(--line);border-radius:12px;padding:11px 16px;font-size:14px;
+  box-shadow:0 6px 20px rgba(0,0,0,.35);transition:transform .15s,background .15s;
+}
+.hbtn:hover{transform:translateY(-1px);background:linear-gradient(180deg,#26605c,#173f3d)}
+
+/* ---------- stage ---------- */
+#stage{
+  position:relative;width:min(1560px,100%,calc((100dvh - 215px)*1.871));aspect-ratio:1600/855;
+  border-radius:18px;overflow:hidden;
+  border:1px solid rgba(232,179,75,.35);
+  box-shadow:0 30px 80px rgba(0,0,0,.65),inset 0 0 120px rgba(0,0,0,.45);
+  background:#0b2726;
+}
+#scene{position:absolute;inset:0;width:100%;height:100%}
+.vignette{position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(115% 90% at 50% 42%,transparent 55%,rgba(2,8,8,.55) 100%)}
+.dust{position:absolute;border-radius:50%;background:rgba(255,236,190,.55);pointer-events:none;
+  animation:drift linear infinite}
+@keyframes drift{from{transform:translateY(0) translateX(0);opacity:0}
+  15%{opacity:.8}85%{opacity:.5}to{transform:translateY(-90px) translateX(26px);opacity:0}}
+
+/* hotspots */
+.hot{position:absolute;background:transparent;border:none;border-radius:14px;z-index:5;
+  transition:box-shadow .2s,background .2s}
+.hot .dot{position:absolute;left:50%;top:50%;width:15px;height:15px;margin:-7.5px;
+  border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffe9b0,var(--gold) 60%,var(--gold2));
+  box-shadow:0 0 0 0 rgba(232,179,75,.55);animation:pulse 2.6s infinite;pointer-events:none}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(232,179,75,.5)}70%{box-shadow:0 0 0 15px rgba(232,179,75,0)}100%{box-shadow:0 0 0 0 rgba(232,179,75,0)}}
+.hot .tag{position:absolute;left:50%;bottom:calc(100% + 4px);transform:translateX(-50%) translateY(4px);
+  background:rgba(8,20,19,.92);border:1px solid var(--line);color:var(--ink);
+  font-size:12.5px;letter-spacing:.05em;padding:4px 10px;border-radius:999px;white-space:nowrap;
+  opacity:0;pointer-events:none;transition:all .18s}
+.hot:hover,.hot:focus-visible{background:rgba(232,179,75,.08);box-shadow:inset 0 0 0 1.5px rgba(232,179,75,.65)}
+.hot:hover .tag,.hot:focus-visible .tag{opacity:1;transform:translateX(-50%) translateY(0)}
+.hot.done .dot{background:radial-gradient(circle at 35% 35%,#bfe8d8,#3f9d7a 60%,#256b50);animation:none}
+
+/* scene animation hooks */
+#pendulum{transform-origin:196px 300px;animation:swing 2.2s ease-in-out infinite alternate}
+@keyframes swing{from{transform:rotate(7deg)}to{transform:rotate(-7deg)}}
+#lampGlow{animation:flicker 3.4s ease-in-out infinite}
+@keyframes flicker{0%,100%{opacity:.85}42%{opacity:.7}58%{opacity:.92}74%{opacity:.78}}
+#moonGlow{animation:moonpulse 6s ease-in-out infinite}
+@keyframes moonpulse{0%,100%{opacity:.55}50%{opacity:.85}}
+#doorLight{opacity:0;transition:opacity 1.2s}
+#stage.escaped #doorLight{opacity:1}
+#shelfPanel{transition:transform 1.1s cubic-bezier(.6,0,.3,1)}
+#stage.safeRevealed #shelfPanel{transform:translateX(-118px)}
+#rugCorner{transition:transform .8s;transform-origin:640px 742px}
+#stage.rugLifted #rugCorner{transform:rotate(-16deg) translateY(-8px)}
+.star{animation:twinkle 3s ease-in-out infinite}
+@keyframes twinkle{0%,100%{opacity:.35}50%{opacity:1}}
+
+/* ---------- modal ---------- */
+#overlay{position:absolute;inset:0;z-index:20;display:none;place-items:center;
+  background:rgba(4,12,12,.55);backdrop-filter:blur(3px)}
+#overlay.show{display:grid}
+.modal{
+  width:min(680px,92%);max-height:94%;overflow:auto;border-radius:18px;
+  background:linear-gradient(180deg,#173b38,#0e2928 60%,#0a201f);
+  border:1px solid var(--line);box-shadow:0 34px 90px rgba(0,0,0,.7);
+  padding:24px 28px 22px;animation:rise .35s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes rise{from{transform:translateY(22px) scale(.97);opacity:0}to{transform:none;opacity:1}}
+.modal h2{font-family:Georgia,serif;font-size:27px;font-weight:600;color:var(--ink)}
+.modal h2 em{color:var(--gold);font-style:italic}
+.modal .sub{color:var(--ink-dim);font-size:13px;letter-spacing:.14em;text-transform:uppercase;margin:3px 0 14px}
+.modal p{font-size:15.5px;line-height:1.55;color:#e9dcbc;margin:9px 0}
+.modal p b{color:var(--gold)}
+.art{border-radius:14px;border:1px solid rgba(232,179,75,.3);overflow:hidden;margin:12px 0;
+  background:#0a201f;box-shadow:inset 0 0 60px rgba(0,0,0,.5)}
+.art svg{display:block;width:100%;height:auto}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.btn{
+  background:linear-gradient(180deg,#eec25e,#c98f2e);color:#2c1c05;border:none;border-radius:11px;
+  padding:11px 20px;font-size:15px;font-weight:700;letter-spacing:.02em;
+  box-shadow:0 8px 22px rgba(201,143,46,.35);transition:transform .15s,filter .15s}
+.btn:hover{transform:translateY(-1px);filter:brightness(1.07)}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);box-shadow:none;font-weight:600}
+.btn.ghost:hover{background:rgba(232,179,75,.1)}
+.shake{animation:shake .45s}
+@keyframes shake{0%,100%{transform:none}20%{transform:translateX(-7px)}45%{transform:translateX(6px)}70%{transform:translateX(-4px)}}
+
+/* clock close-up */
+.clockwrap{display:flex;gap:22px;align-items:center;flex-wrap:wrap}
+.dialbox{flex:1;min-width:220px;text-align:center}
+.bigtime{font-family:Georgia,serif;font-size:52px;color:var(--gold);letter-spacing:.06em;line-height:1}
+.ctl{display:flex;gap:8px;justify-content:center;margin-top:12px;flex-wrap:wrap}
+.ctl button{background:#123231;color:var(--ink);border:1px solid var(--line);border-radius:10px;
+  padding:9px 13px;font-size:14px;min-width:58px}
+.ctl button:hover{background:#1c4744}
+
+/* books */
+.books{display:flex;gap:7px;align-items:flex-end;justify-content:center;padding:26px 10px 14px;
+  background:linear-gradient(180deg,#2a1a0e,#1c1108);border-radius:12px;border:1px solid rgba(232,179,75,.25)}
+.book{width:52px;border:none;border-radius:5px 5px 2px 2px;color:rgba(255,244,214,.92);
+  font-family:Georgia,serif;font-size:11px;writing-mode:vertical-rl;padding:12px 0;
+  box-shadow:inset -6px 0 10px rgba(0,0,0,.35),inset 3px 0 5px rgba(255,255,255,.18),0 6px 14px rgba(0,0,0,.5);
+  transition:transform .25s}
+.book:hover{transform:translateY(-9px)}
+.book.pulled{transform:translateY(-20px);filter:brightness(1.25)}
+.seq{display:flex;gap:8px;justify-content:center;margin-top:14px;min-height:20px}
+.seq i{width:18px;height:18px;border-radius:50%;border:2px solid rgba(232,179,75,.5);display:block}
+
+/* keypad */
+.pad{display:grid;grid-template-columns:repeat(3,74px);gap:10px;justify-content:center;margin:14px 0 4px}
+.pad button{height:58px;font-size:23px;font-family:Georgia,serif;color:var(--ink);
+  background:linear-gradient(180deg,#1e4a47,#123231);border:1px solid var(--line);border-radius:12px}
+.pad button:hover{background:linear-gradient(180deg,#26605c,#173f3d)}
+.codedisp{text-align:center;font-family:Georgia,serif;font-size:38px;letter-spacing:.55em;
+  color:var(--gold);min-height:52px;text-indent:.55em}
+
+/* door locks */
+.lockrow{display:flex;align-items:center;gap:14px;background:rgba(255,255,255,.04);
+  border:1px solid rgba(232,179,75,.22);border-radius:13px;padding:12px 16px;margin:10px 0}
+.lockrow .ic{font-size:22px;width:34px;text-align:center}
+.lockrow .tx{flex:1}.lockrow .tx b{display:block;font-size:15.5px}
+.lockrow .tx span{color:var(--ink-dim);font-size:13.5px}
+.lockrow .st{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#e08a7a}
+.lockrow.open .st{color:#7fd6ae}
+.moons{display:flex;gap:12px}
+.moonbtn{width:56px;height:56px;border-radius:50%;border:2px solid var(--gold2);
+  background:radial-gradient(circle at 40% 35%,#23403e,#0d2423);display:grid;place-items:center;transition:transform .2s}
+.moonbtn:hover{transform:scale(1.08)}
+
+/* ---------- footer ---------- */
+footer{width:min(1560px,100%);display:flex;gap:14px;margin-top:13px;align-items:stretch}
+#objective{flex:1.15;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:11px 17px}
+#objective .k{font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--gold)}
+#objective .t{font-size:15.5px;margin-top:2px;line-height:1.4}
+#message{flex:1.6;background:rgba(8,20,19,.85);border:1px solid rgba(232,179,75,.25);
+  border-radius:14px;padding:11px 17px;font-size:15px;line-height:1.45;color:#e9dcbc;
+  display:block;min-height:64px;padding-top:16px}
+#message b{color:var(--gold)}
+#inventory{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:9px 14px;min-width:300px}
+#inventory .k{font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--gold);margin-bottom:6px}
+.slots{display:flex;gap:9px}
+.slot{width:58px;height:58px;border-radius:12px;border:1.5px dashed rgba(232,179,75,.35);
+  display:grid;place-items:center;position:relative;background:rgba(255,255,255,.03)}
+.slot.full{border-style:solid;background:linear-gradient(180deg,rgba(232,179,75,.16),rgba(232,179,75,.05));
+  animation:pop .45s cubic-bezier(.2,.9,.3,1.4)}
+@keyframes pop{from{transform:scale(.6)}to{transform:scale(1)}}
+.slot .nm{position:absolute;bottom:-17px;left:50%;transform:translateX(-50%);font-size:10px;
+  color:var(--ink-dim);white-space:nowrap;letter-spacing:.04em}
+#inventory{padding-bottom:26px}
+.toast{position:absolute;left:50%;top:26px;transform:translateX(-50%) translateY(-16px);z-index:30;
+  background:linear-gradient(180deg,#eec25e,#c98f2e);color:#2c1c05;font-weight:700;font-size:15px;
+  padding:11px 24px;border-radius:999px;box-shadow:0 14px 40px rgba(0,0,0,.5);
+  opacity:0;pointer-events:none;transition:all .4s}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ending */
+#ending{position:absolute;inset:0;z-index:40;display:none;place-items:center;text-align:center;
+  background:radial-gradient(700px 460px at 50% 42%,rgba(255,214,130,.22),rgba(4,12,12,.88) 70%)}
+#ending.show{display:grid}
+#ending .card{animation:rise .6s cubic-bezier(.2,.9,.3,1.15);padding:20px}
+#ending h2{font-family:Georgia,serif;font-size:clamp(38px,5.4vw,64px);font-weight:600}
+#ending h2 em{color:var(--gold)}
+#ending p{color:#e9dcbc;font-size:17px;margin:12px auto;max-width:560px;line-height:1.6}
+#ending .stats{display:flex;gap:12px;justify-content:center;margin:20px 0 24px}
+@media (max-width:900px){
+  body{padding:10px 10px 14px}
+  header{flex-wrap:wrap;gap:10px}
+  .title{flex-basis:100%}
+  .hud{flex-wrap:wrap}
+  .chip{min-width:78px;padding:7px 10px}
+  .hbtn{padding:10px 13px}
+  #stage{width:100%}
+  footer{flex-direction:column}
+  #inventory{min-width:0}
+  .modal{padding:20px 18px 18px}
+  .book{width:38px}
+  .pad{grid-template-columns:repeat(3,64px)}
+  .lockrow{flex-wrap:wrap}
+  .toast{width:max-content;max-width:92%;text-align:center}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="title">
+    <h1>The Clockmaker's <em>Last Hour</em></h1>
+    <p>One room &middot; Three locks &middot; Thirteen minutes to midnight</p>
+  </div>
+  <div class="hud">
+    <div class="chip"><div class="k">Time</div><div class="v" id="timer">00:00</div></div>
+    <div class="chip"><div class="k">Door locks</div>
+      <div class="locks"><span class="lockdot" id="lock0">&#10003;</span><span class="lockdot" id="lock1">&#10003;</span><span class="lockdot" id="lock2">&#10003;</span></div>
+    </div>
+    <button class="hbtn" id="hintBtn" title="Hint (H)">&#128161; Hint</button>
+    <button class="hbtn" id="soundBtn" title="Sound on/off">Sound: on</button>
+    <button class="hbtn" id="restartBtn" title="Restart">&#8635; Restart</button>
+  </div>
+</header>
+
+<main id="stage" aria-label="The clockmaker's workshop">
+  <!-- ================= THE ROOM (single frame) ================= -->
+  <svg id="scene" viewBox="0 0 1600 855" preserveAspectRatio="xMidYMid slice" role="img" aria-label="A lamplit clockmaker's workshop at night">
+    <defs>
+      <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#17504c"/><stop offset=".62" stop-color="#0f3a37"/><stop offset="1" stop-color="#0a2a28"/>
+      </linearGradient>
+      <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#4a2f1a"/><stop offset="1" stop-color="#241407"/>
+      </linearGradient>
+      <linearGradient id="wood" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stop-color="#6b4526"/><stop offset=".5" stop-color="#7d5430"/><stop offset="1" stop-color="#4e3018"/>
+      </linearGradient>
+      <linearGradient id="woodV" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#7d5430"/><stop offset="1" stop-color="#452a13"/>
+      </linearGradient>
+      <radialGradient id="lamp" cx=".5" cy=".5" r=".5">
+        <stop offset="0" stop-color="#ffd98a" stop-opacity=".95"/><stop offset=".45" stop-color="#f2b64f" stop-opacity=".38"/><stop offset="1" stop-color="#f2b64f" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="moong" cx=".5" cy=".5" r=".5">
+        <stop offset="0" stop-color="#dfeeff" stop-opacity=".9"/><stop offset="1" stop-color="#dfeeff" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="night" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#0a1e3d"/><stop offset="1" stop-color="#16305c"/>
+      </linearGradient>
+      <linearGradient id="doorLightG" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stop-color="#ffe9b0"/><stop offset="1" stop-color="#f2b64f" stop-opacity=".15"/>
+      </linearGradient>
+    </defs>
+
+    <!-- wall & floor -->
+    <rect x="0" y="0" width="1600" height="650" fill="url(#wall)"/>
+    <rect x="0" y="560" width="1600" height="92" fill="#0c2f2c"/>
+    <rect x="0" y="556" width="1600" height="7" fill="#c9973f" opacity=".55"/>
+    <g stroke="rgba(0,0,0,.28)" stroke-width="3">
+      <path d="M120 575v62M360 575v62M600 575v62M840 575v62M1080 575v62M1320 575v62"/>
+    </g>
+    <polygon points="0,650 1600,650 1600,855 0,855" fill="url(#floor)"/>
+    <g stroke="rgba(0,0,0,.4)" stroke-width="3">
+      <path d="M0 700h1600M0 762h1600M0 828h1600"/>
+      <path d="M240 650L120 855M560 650L500 855M880 650l40 205M1200 650l180 205"/>
+    </g>
+    <rect x="0" y="642" width="1600" height="10" fill="#2c1a0b"/>
+
+    <!-- rug -->
+    <g>
+      <polygon points="470,700 1130,700 1210,832 390,832" fill="#6e2430"/>
+      <polygon points="505,714 1095,714 1160,818 440,818" fill="none" stroke="#e8b34b" stroke-width="4" opacity=".75"/>
+      <polygon points="560,730 1040,730 1085,802 515,802" fill="none" stroke="#2e8b8b" stroke-width="3" opacity=".8"/>
+      <g fill="#e8b34b" opacity=".8">
+        <circle cx="800" cy="766" r="10"/><circle cx="660" cy="766" r="6"/><circle cx="940" cy="766" r="6"/>
+      </g>
+      <polygon id="rugCorner" points="470,700 585,700 470,762" fill="#832c3a" stroke="#e8b34b" stroke-width="3"/>
+    </g>
+
+    <!-- grandfather clock -->
+    <g>
+      <rect x="96" y="118" width="200" height="540" rx="16" fill="url(#woodV)" stroke="#2c1a0b" stroke-width="5"/>
+      <path d="M86 132 Q196 40 306 132 L306 152 L86 152 Z" fill="url(#wood)" stroke="#2c1a0b" stroke-width="5"/>
+      <circle cx="196" cy="86" r="17" fill="#e8b34b" stroke="#8a5d18" stroke-width="4"/>
+      <circle cx="196" cy="238" r="79" fill="#f3e9d2" stroke="#8a5d18" stroke-width="9"/>
+      <circle cx="196" cy="238" r="63" fill="none" stroke="#b97f26" stroke-width="2"/>
+      <g font-family="Georgia,serif" font-size="21" fill="#3c2614" text-anchor="middle">
+        <text x="196" y="192">XII</text><text x="252" y="246">III</text><text x="196" y="300">VI</text><text x="140" y="246">IX</text>
+      </g>
+      <g id="sceneHands" stroke="#2c1a0b" stroke-linecap="round">
+        <line x1="196" y1="238" x2="176" y2="196" stroke-width="8"/>
+        <line x1="196" y1="238" x2="238" y2="272" stroke-width="5"/>
+      </g>
+      <circle cx="196" cy="238" r="8" fill="#b97f26"/>
+      <rect x="128" y="344" width="136" height="262" rx="10" fill="rgba(10,25,24,.72)" stroke="#2c1a0b" stroke-width="5"/>
+      <g id="pendulum">
+        <line x1="196" y1="300" x2="196" y2="520" stroke="#c9973f" stroke-width="6"/>
+        <circle cx="196" cy="540" r="34" fill="#e8b34b" stroke="#8a5d18" stroke-width="5"/>
+        <circle cx="196" cy="540" r="20" fill="none" stroke="#8a5d18" stroke-width="3"/>
+      </g>
+      <rect x="150" y="612" width="92" height="26" rx="6" fill="#2c1a0b"/>
+      <text x="196" y="630" font-family="Georgia,serif" font-size="16" fill="#e8b34b" text-anchor="middle" letter-spacing="3">TEMPUS</text>
+    </g>
+
+    <!-- arched stained-glass window -->
+    <g>
+      <circle id="moonGlow" cx="520" cy="215" r="185" fill="url(#moong)"/>
+      <path d="M408 470 L408 215 Q408 78 520 78 Q632 78 632 215 L632 470 Z" fill="url(#night)" stroke="#2c1a0b" stroke-width="12"/>
+      <g fill="#fff">
+        <circle class="star" cx="455" cy="150" r="3.2"/><circle class="star" cx="585" cy="120" r="2.6" style="animation-delay:.7s"/>
+        <circle class="star" cx="470" cy="300" r="2.4" style="animation-delay:1.3s"/><circle class="star" cx="600" cy="265" r="3" style="animation-delay:.4s"/>
+        <circle class="star" cx="520" cy="105" r="2.2" style="animation-delay:1.8s"/>
+      </g>
+      <path d="M566 128 a46 46 0 1 0 26 76 a37 37 0 1 1 -26 -76Z" fill="#f6ead0"/>
+      <path d="M408 470 L408 215 Q408 78 520 78 Q632 78 632 215 L632 470" fill="none" stroke="#c9973f" stroke-width="3" opacity=".7"/>
+      <line x1="520" y1="80" x2="520" y2="470" stroke="#2c1a0b" stroke-width="9"/>
+      <line x1="408" y1="320" x2="632" y2="320" stroke="#2c1a0b" stroke-width="9"/>
+      <!-- stained-glass clue panes: ruby, teal, amber, violet -->
+      <g stroke="#2c1a0b" stroke-width="5">
+        <path d="M408 470 L408 395 L464 395 L464 470Z" fill="#c0392b" opacity=".92"/>
+        <path d="M464 470 L464 395 L520 395 L520 470Z" fill="#2e8b8b" opacity=".92"/>
+        <path d="M520 470 L520 395 L576 395 L576 470Z" fill="#e39a2d" opacity=".92"/>
+        <path d="M576 470 L576 395 L632 395 L632 470Z" fill="#7d5ba6" opacity=".92"/>
+      </g>
+      <rect x="392" y="468" width="256" height="20" rx="5" fill="url(#wood)" stroke="#2c1a0b" stroke-width="4"/>
+      </g>
+
+    <!-- painting: three moons (clue in plain sight) -->
+    <g>
+      <rect x="706" y="108" width="252" height="178" rx="8" fill="#2c1a0b"/>
+      <rect x="718" y="120" width="228" height="154" fill="#10283f"/>
+      <rect x="718" y="120" width="228" height="154" fill="none" stroke="#e8b34b" stroke-width="3"/>
+      <polygon points="718,274 800,196 868,248 912,214 946,274" fill="#0d332f"/>
+      <g>
+        <path d="M772 148 a21 21 0 1 0 12 34 a17 17 0 1 1 -12 -34Z" fill="#f6ead0"/>
+        <circle cx="832" cy="165" r="21" fill="#f6ead0"/>
+        <path d="M892 144 a21 21 0 0 1 0 42Z" fill="#f6ead0"/>
+        <circle cx="892" cy="165" r="21" fill="none" stroke="#f6ead0" stroke-width="2.5"/>
+      </g>
+      <g fill="#fff"><circle class="star" cx="745" cy="140" r="2.2"/><circle class="star" cx="920" cy="132" r="2.4" style="animation-delay:.9s"/></g>
+      <rect x="768" y="290" width="128" height="30" rx="5" fill="#2c1a0b" stroke="#c9973f" stroke-width="2"/>
+      <text x="832" y="311" font-family="Georgia,serif" font-size="18" fill="#e8b34b" text-anchor="middle" letter-spacing="2">EST. 1847</text>
+    </g>
+
+    <!-- desk -->
+    <g>
+      <ellipse id="lampGlow" cx="700" cy="470" rx="255" ry="185" fill="url(#lamp)"/>
+      <rect x="548" y="548" width="392" height="34" rx="8" fill="url(#wood)" stroke="#2c1a0b" stroke-width="5"/>
+      <rect x="566" y="582" width="356" height="118" fill="url(#woodV)" stroke="#2c1a0b" stroke-width="5"/>
+      <rect x="586" y="600" width="150" height="82" rx="8" fill="rgba(0,0,0,.22)" stroke="#2c1a0b" stroke-width="4"/>
+      <rect x="752" y="600" width="150" height="82" rx="8" fill="rgba(0,0,0,.22)" stroke="#2c1a0b" stroke-width="4"/>
+      <circle cx="661" cy="641" r="10" fill="#e8b34b" stroke="#8a5d18" stroke-width="3"/>
+      <rect x="815" y="626" width="24" height="30" rx="6" fill="#2c1a0b" stroke="#c9973f" stroke-width="3"/>
+      <circle cx="827" cy="638" r="4.5" fill="#e8b34b"/>
+      <!-- lamp -->
+      <path d="M640 548 L664 452 L688 548Z" fill="#2c1a0b"/>
+      <path d="M622 452 L706 452 L688 398 L640 398Z" fill="#1e6b5a" stroke="#0d332f" stroke-width="4"/>
+      <ellipse cx="664" cy="452" rx="42" ry="9" fill="#ffd98a"/>
+      <!-- papers, pocket watch, gears on desk -->
+      <g transform="rotate(-5 790 530)"><rect x="742" y="512" width="96" height="36" rx="3" fill="#f3e9d2"/>
+        <g stroke="#8a7a55" stroke-width="3"><path d="M754 524h72M754 535h56"/></g></g>
+      <g>
+        <circle cx="880" cy="528" r="27" fill="#f3e9d2" stroke="#b97f26" stroke-width="7"/>
+        <line x1="880" y1="528" x2="868" y2="512" stroke="#2c1a0b" stroke-width="4" stroke-linecap="round"/>
+        <line x1="880" y1="528" x2="898" y2="520" stroke="#2c1a0b" stroke-width="3" stroke-linecap="round"/>
+        <path d="M880 501 q4 -18 22 -20" fill="none" stroke="#b97f26" stroke-width="4"/>
+      </g>
+      <g fill="none" stroke="#c9973f" stroke-width="7">
+        <circle cx="586" cy="532" r="17" stroke-dasharray="7 6"/><circle cx="620" cy="538" r="12" stroke-dasharray="6 5"/>
+      </g>
+    </g>
+
+    <!-- bookshelf + hidden safe -->
+    <g>
+      <rect x="1006" y="128" width="262" height="530" rx="12" fill="url(#woodV)" stroke="#2c1a0b" stroke-width="6"/>
+      <rect x="1024" y="148" width="226" height="492" fill="#1c1108"/>
+      <!-- safe behind sliding panel -->
+      <g>
+        <rect x="1062" y="428" width="150" height="150" rx="12" fill="#26343a" stroke="#0c1418" stroke-width="6"/>
+        <rect x="1078" y="444" width="118" height="118" rx="9" fill="none" stroke="#c9973f" stroke-width="4"/>
+        <circle cx="1137" cy="503" r="30" fill="none" stroke="#e8b34b" stroke-width="7"/>
+        <g stroke="#e8b34b" stroke-width="6" stroke-linecap="round">
+          <path d="M1137 481v-12M1137 525v12M1115 503h-12M1159 503h12"/>
+        </g>
+        <rect x="1096" y="452" width="82" height="20" rx="4" fill="#0c1418"/>
+        <g fill="#7fd6ae"><circle cx="1112" cy="462" r="4"/><circle cx="1137" cy="462" r="4"/><circle cx="1162" cy="462" r="4"/></g>
+      </g>
+      <g id="shelfPanel">
+        <rect x="1024" y="148" width="226" height="492" fill="#241608"/>
+        <g>
+          <rect x="1038" y="186" width="34" height="118" fill="#7d5ba6"/><rect x="1076" y="176" width="30" height="128" fill="#2e8b8b"/>
+          <rect x="1110" y="192" width="36" height="112" fill="#c0392b"/><rect x="1150" y="180" width="30" height="124" fill="#e39a2d"/>
+          <rect x="1184" y="190" width="34" height="114" fill="#31567d"/>
+        </g>
+        <rect x="1024" y="304" width="226" height="14" fill="url(#wood)"/>
+        <g>
+          <rect x="1042" y="338" width="32" height="104" fill="#c0392b"/><rect x="1078" y="330" width="34" height="112" fill="#31567d"/>
+          <rect x="1116" y="342" width="30" height="100" fill="#e39a2d"/><rect x="1150" y="334" width="34" height="108" fill="#2e8b8b"/>
+          <rect x="1188" y="340" width="32" height="102" fill="#7d5ba6"/>
+        </g>
+        <rect x="1024" y="442" width="226" height="14" fill="url(#wood)"/>
+        <g opacity=".92">
+          <rect x="1044" y="478" width="34" height="112" fill="#31567d"/><rect x="1082" y="486" width="30" height="104" fill="#6e2430"/>
+          <rect x="1116" y="476" width="34" height="114" fill="#2e8b8b"/><rect x="1154" y="484" width="32" height="106" fill="#e39a2d"/>
+          <rect x="1190" y="478" width="30" height="112" fill="#7d5ba6"/>
+        </g>
+        <rect x="1024" y="590" width="226" height="14" fill="url(#wood)"/>
+      </g>
+      <path d="M996 140 Q1137 84 1278 140 L1278 158 L996 158Z" fill="url(#wood)" stroke="#2c1a0b" stroke-width="5"/>
+    </g>
+
+    <!-- vent -->
+    <g>
+      <rect x="336" y="580" width="104" height="72" rx="8" fill="#26343a" stroke="#0c1418" stroke-width="5"/>
+      <g stroke="#5b7180" stroke-width="7" stroke-linecap="round">
+        <path d="M352 600h72M352 618h72M352 636h72"/>
+      </g>
+      <g fill="#c9973f"><circle cx="348" cy="592" r="5"/><circle cx="428" cy="592" r="5"/><circle cx="348" cy="640" r="5"/><circle cx="428" cy="640" r="5"/></g>
+    </g>
+
+    <!-- the door: three locks -->
+    <g>
+      <rect x="1330" y="104" width="228" height="556" rx="14" fill="#1c1108"/>
+      <rect id="doorLight" x="1344" y="118" width="200" height="528" fill="url(#doorLightG)"/>
+      <rect x="1344" y="118" width="200" height="528" rx="10" fill="url(#woodV)" stroke="#2c1a0b" stroke-width="6" opacity=".97"/>
+      <g fill="none" stroke="rgba(0,0,0,.4)" stroke-width="5">
+        <rect x="1372" y="150" width="144" height="168" rx="8"/><rect x="1372" y="452" width="144" height="158" rx="8"/>
+      </g>
+      <path d="M1330 118 Q1444 44 1558 118 L1558 136 L1330 136Z" fill="url(#wood)" stroke="#2c1a0b" stroke-width="5"/>
+      <!-- moon dial plate -->
+      <rect x="1378" y="336" width="132" height="54" rx="12" fill="#26343a" stroke="#c9973f" stroke-width="3.5"/>
+      <g fill="#f6ead0">
+        <path d="M1406 348 a15 15 0 1 0 9 24 a12 12 0 1 1 -9 -24Z"/>
+        <circle cx="1444" cy="363" r="15"/>
+        <path d="M1482 348 a15 15 0 0 1 0 30Z"/><circle cx="1482" cy="363" r="15" fill="none" stroke="#f6ead0" stroke-width="2"/>
+      </g>
+      <!-- keyhole plate + handle -->
+      <circle cx="1496" cy="428" r="24" fill="#26343a" stroke="#c9973f" stroke-width="4"/>
+      <circle cx="1496" cy="421" r="7" fill="#e8b34b"/><rect x="1492" y="421" width="8" height="17" rx="3" fill="#e8b34b"/>
+      <circle cx="1378" cy="428" r="13" fill="#e8b34b" stroke="#8a5d18" stroke-width="4"/>
+      <rect x="1366" y="150" width="18" height="52" rx="5" fill="#26343a"/>
+      <rect x="1366" y="540" width="18" height="52" rx="5" fill="#26343a"/>
+      <text x="1444" y="196" font-family="Georgia,serif" font-size="19" fill="#e8b34b" text-anchor="middle" letter-spacing="4">EXIT</text>
+    </g>
+
+    <!-- cat silhouette on the rug -->
+    <g fill="#10181c">
+      <ellipse cx="1018" cy="768" rx="52" ry="24"/>
+      <circle cx="1066" cy="742" r="21"/>
+      <polygon points="1052,728 1056,706 1068,724"/><polygon points="1072,724 1086,708 1086,730"/>
+      <path d="M970 762 q-44 4 -52 -26" fill="none" stroke="#10181c" stroke-width="13" stroke-linecap="round"/>
+    </g>
+    <g fill="#e8b34b"><circle cx="1060" cy="740" r="3"/><circle cx="1074" cy="740" r="3"/></g>
+  </svg>
+  <div class="vignette"></div>
+  <div id="hotspots"></div>
+  <div class="toast" id="toast"></div>
+
+  <div id="overlay" role="dialog" aria-modal="true"><div class="modal" id="modal"></div></div>
+
+  <div id="ending">
+    <div class="card">
+      <h2>You escaped the <em>last hour</em>.</h2>
+      <p>The chime fades behind you, the cat slips out first, and the cold night air has never tasted so sweet. The clockmaker, wherever he is, would approve.</p>
+      <div class="stats">
+        <div class="chip"><div class="k">Escape time</div><div class="v" id="endTime">00:00</div></div>
+        <div class="chip"><div class="k">Hints used</div><div class="v" id="endHints">0</div></div>
+        <div class="chip"><div class="k">Rating</div><div class="v" id="endStars">&#9733;&#9733;&#9733;</div></div>
+      </div>
+      <button class="btn" id="againBtn">Play again</button>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div id="objective"><div class="k">Objective</div><div class="t" id="objectiveText"></div></div>
+  <div id="message" aria-live="polite"></div>
+  <div id="inventory"><div class="k">Inventory</div><div class="slots" id="slots"></div></div>
+</footer>
+
+<script>
+"use strict";
+/* The Clockmaker's Last Hour — original escape room, no external assets.
+   Chain: rug -> brass key -> desk drawer -> screwdriver + note ->
+   vent -> brass gear -> grandfather clock set to 11:47 (pocket watch)
+   releases the chime bolt. Stained glass colours -> book order ->
+   hidden safe -> keypad 1847 (plaque) -> iron key.
+   Painting moons -> door moon dial. All three locks -> escape. */
+const $=s=>document.querySelector(s);
+const stage=$("#stage"),overlay=$("#overlay"),modal=$("#modal");
+
+const ITEMS={
+  brassKey:{name:"Brass Key",svg:'<svg width="40" height="40" viewBox="0 0 48 48"><g fill="none" stroke="#e8b34b" stroke-width="4" stroke-linecap="round"><circle cx="15" cy="15" r="9"/><path d="M21 21 L38 38M32 32 l7-3M27 27 l6-2"/></g></svg>'},
+  screwdriver:{name:"Screwdriver",svg:'<svg width="40" height="40" viewBox="0 0 48 48"><path d="M10 38 L28 20" stroke="#c9d4d8" stroke-width="5" stroke-linecap="round"/><path d="M28 20 l10-10" stroke="#c0392b" stroke-width="10" stroke-linecap="round"/><path d="M6 42 l6-6" stroke="#8a5d18" stroke-width="5" stroke-linecap="round"/></svg>'},
+  gear:{name:"Brass Gear",svg:'<svg width="40" height="40" viewBox="0 0 48 48"><circle cx="24" cy="24" r="14" fill="none" stroke="#e8b34b" stroke-width="8" stroke-dasharray="6 5"/><circle cx="24" cy="24" r="6" fill="none" stroke="#e8b34b" stroke-width="4"/></svg>'},
+  note:{name:"Torn Note",svg:'<svg width="40" height="40" viewBox="0 0 48 48"><path d="M12 6h20l6 8v28H12Z" fill="#f3e9d2"/><path d="M32 6v8h6" fill="#d8c69a"/><g stroke="#8a7a55" stroke-width="3"><path d="M17 20h16M17 27h16M17 34h10"/></g></svg>'},
+  ironKey:{name:"Iron Key",svg:'<svg width="40" height="40" viewBox="0 0 48 48"><g fill="none" stroke="#c9d4d8" stroke-width="4.5" stroke-linecap="round"><circle cx="15" cy="15" r="9"/><path d="M21 21 L39 39M33 33 l7-3M28 28 l6-2"/></g></svg>'}
+};
+
+let S;
+function freshState(){return{
+  inv:[],hints:0,seconds:0,started:false,escaped:false,
+  rug:false,drawer:false,vent:false,gearIn:false,chime:false,
+  books:false,safe:false,ironUsed:false,moons:[0,0,0],moonSolved:false,
+  clockH:9,clockM:20,bookSeq:[],code:""
+};}
+S=freshState();
+
+/* ---------- sound (synthesised, offline) ---------- */
+let AC=null,soundOn=true;
+function tone(f,t0,dur,type,vol){if(!soundOn)return;
+  try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();
+  const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+t0;
+  o.type=type||"sine";o.frequency.value=f;
+  g.gain.setValueAtTime(vol||.14,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  o.connect(g).connect(AC.destination);o.start(t);o.stop(t+dur+.05);}catch(e){}}
+const sfx={
+  click:()=>tone(660,0,.07,"triangle",.06),
+  pickup:()=>{tone(784,0,.16,"sine",.12);tone(1175,.09,.22,"sine",.12);},
+  unlock:()=>{tone(196,0,.18,"square",.07);tone(392,.1,.25,"triangle",.13);},
+  error:()=>tone(165,0,.25,"sawtooth",.06),
+  chime:()=>{[523,659,784,1047].forEach((f,i)=>tone(f,i*.34,1.15,"sine",.16));},
+  slide:()=>tone(98,0,.5,"triangle",.1),
+  win:()=>{[523,659,784,1047,1319].forEach((f,i)=>tone(f,i*.16,.7,"triangle",.14));}
+};
+
+/* ---------- HUD ---------- */
+function fmt(s){return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");}
+setInterval(()=>{if(S.started&&!S.escaped){S.seconds++;$("#timer").textContent=fmt(S.seconds);}},1000);
+function say(html){$("#message").innerHTML=html;}
+function toast(t){const el=$("#toast");el.textContent=t;el.classList.add("show");
+  clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove("show"),2600);}
+function has(id){return S.inv.includes(id);}
+function give(id){if(!has(id)){S.inv.push(id);renderInv();toast("Picked up: "+ITEMS[id].name);sfx.pickup();}}
+function renderInv(){
+  const box=$("#slots");box.innerHTML="";
+  for(let i=0;i<5;i++){const d=document.createElement("div");d.className="slot";
+    const id=S.inv[i];
+    if(id){d.classList.add("full");d.innerHTML=ITEMS[id].svg+'<span class="nm">'+ITEMS[id].name+"</span>";
+      d.title=ITEMS[id].name;
+      if(id==="note"){d.style.cursor="pointer";d.onclick=()=>openView("note");}}
+    box.appendChild(d);}
+}
+function locksDone(){return[S.chime,S.ironUsed,S.moonSolved];}
+function renderLocks(){locksDone().forEach((v,i)=>$("#lock"+i).classList.toggle("open",v));}
+function objective(){
+  let t;
+  if(S.escaped)t="You are out. The night is yours.";
+  else if(!S.rug)t="Search the room. Something small glints where the rug curls.";
+  else if(!S.drawer)t="Find what the little brass key opens.";
+  else if(!S.vent)t="The note says the spare gear hides where the wall breathes.";
+  else if(!S.chime)t="Make the grandfather clock strike the hour the pocket watch died.";
+  else if(!S.books)t="One bolt is free. The window's colours remember an order of books.";
+  else if(!S.safe)t="A safe! Its code is a year this house has worn in plain sight.";
+  else if(!S.ironUsed||!S.moonSolved)t="Take the iron key and the painting's moons to the door.";
+  else t="All three locks are open. Leave.";
+  $("#objectiveText").textContent=t;
+}
+function refresh(){renderInv();renderLocks();objective();markHotspots();}
+
+/* ---------- hotspots ---------- */
+const HOTSPOTS=[
+  {id:"clock",label:"Grandfather clock",x:5.4,y:7,w:14.6,h:66},
+  {id:"window",label:"Stained-glass window",x:24.6,y:7,w:15.2,h:50},
+  {id:"painting",label:"Painting & plaque",x:43.4,y:11,w:17.4,h:28},
+  {id:"desk",label:"Desk & pocket watch",x:33.6,y:44,w:26.4,h:42},
+  {id:"books",label:"Bookshelf",x:62.2,y:13,w:17.6,h:66},
+  {id:"vent",label:"Wall vent",x:20.4,y:66,w:7.6,h:11},
+  {id:"rug",label:"Curled rug corner",x:26,y:79,w:13,h:15},
+  {id:"door",label:"The locked door",x:82.4,y:10,w:15.6,h:68},
+  {id:"cat",label:"The cat",x:58,y:82,w:10,h:13}
+];
+const doneFor={clock:()=>S.chime,window:()=>S.books,painting:()=>S.moonSolved,
+  desk:()=>S.drawer,books:()=>S.safe,vent:()=>S.vent,rug:()=>S.rug,
+  door:()=>S.escaped,cat:()=>false};
+function buildHotspots(){
+  const wrap=$("#hotspots");wrap.innerHTML="";
+  HOTSPOTS.forEach(h=>{
+    const b=document.createElement("button");b.className="hot";b.dataset.id=h.id;
+    b.style.cssText=`left:${h.x}%;top:${h.y}%;width:${h.w}%;height:${h.h}%`;
+    b.setAttribute("aria-label",h.label);
+    b.innerHTML=`<span class="tag">${h.label}</span><span class="dot"></span>`;
+    b.onclick=()=>{S.started=true;sfx.click();openView(h.id);};
+    wrap.appendChild(b);
+  });
+}
+function markHotspots(){document.querySelectorAll(".hot").forEach(b=>
+  b.classList.toggle("done",!!(doneFor[b.dataset.id]&&doneFor[b.dataset.id]())));}
+
+/* dust motes */
+for(let i=0;i<26;i++){const d=document.createElement("div");d.className="dust";
+  const s=2+Math.random()*3;d.style.cssText=`left:${8+Math.random()*84}%;top:${18+Math.random()*62}%;width:${s}px;height:${s}px;animation-duration:${7+Math.random()*9}s;animation-delay:${-Math.random()*9}s`;
+  stage.appendChild(d);}
+
+/* ---------- modal helpers ---------- */
+function show(html){modal.innerHTML=html;overlay.classList.add("show");
+  const f=modal.querySelector("button");if(f)f.focus();}
+function close(){overlay.classList.remove("show");modal.innerHTML="";}
+overlay.addEventListener("click",e=>{if(e.target===overlay)close();});
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape")close();
+  if(e.key.toLowerCase()==="h"&&!overlay.classList.contains("show"))hint();
+  if(overlay.classList.contains("show")&&modal.dataset.view==="safe"){
+    if(/^[0-9]$/.test(e.key))padPress(e.key);
+    else if(e.key==="Backspace")padPress("Del");
+    else if(e.key==="Enter")trySafe();
+  }
+});
+function head(title,sub){return `<h2>${title}</h2><div class="sub">${sub}</div>`;}
+function foot(extra){return `<div class="row">${extra||""}<button class="btn ghost" onclick="closeModal()">Step back</button></div>`;}
+window.closeModal=close;
+
+const MOON_NAMES=["crescent","half","full"];
+function moonSVG(kind,size){size=size||34;
+  if(kind===2)return `<svg width="${size}" height="${size}" viewBox="0 0 48 48"><circle cx="24" cy="24" r="17" fill="#f6ead0"/></svg>`;
+  if(kind===1)return `<svg width="${size}" height="${size}" viewBox="0 0 48 48"><circle cx="24" cy="24" r="17" fill="none" stroke="#f6ead0" stroke-width="2.5"/><path d="M24 7 a17 17 0 0 1 0 34Z" fill="#f6ead0"/></svg>`;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 48 48"><path d="M32 6 a19 19 0 1 0 10 30 a15 15 0 1 1 -10 -30Z" fill="#f6ead0"/></svg>`;}
+
+/* ---------- views ---------- */
+function openView(id){modal.dataset.view=id;({clock:vClock,window:vWindow,painting:vPainting,
+  desk:vDesk,books:vBooks,vent:vVent,rug:vRug,door:vDoor,cat:vCat,note:vNote,safe:vSafe}[id]||close)();}
+
+function vCat(){show(head("The <em>cat</em>","Unbothered, as ever")+
+  `<p>She watches you the way only a cat can — as if the locked door were <b>your</b> problem, which, to be fair, it is.</p>
+   <p>Her eyes flick, just once, toward the <b>curled corner of the rug</b>.</p>`+foot());}
+
+function vRug(){
+  if(!S.rug){S.rug=true;stage.classList.add("rugLifted");
+    show(head("Under the <em>rug</em>","A hiding place older than the house")+
+    `<p>Beneath the curled corner, dust outlines a shape that has waited a long time: a <b>small brass key</b>.</p>`+
+    foot(`<button class="btn" onclick="takeBrassKey()">Take the brass key</button>`));
+  }else show(head("Under the <em>rug</em>","Empty now")+
+    `<p>Only dust and the pale outline of the key remain.</p>`+foot());
+  refresh();}
+window.takeBrassKey=()=>{give("brassKey");say("A <b>brass key</b>, still warm from the lamplight. What does it open?");close();refresh();};
+
+function vWindow(){show(head("The stained-glass <em>window</em>","Moonlight, sorted by colour")+
+  `<div class="art"><svg viewBox="0 0 640 240"><rect width="640" height="240" fill="#0a1e3d"/>
+    <path d="M470 34 a40 40 0 1 0 22 66 a32 32 0 1 1 -22 -66Z" fill="#f6ead0"/>
+    <g fill="#fff"><circle cx="90" cy="50" r="3"/><circle cx="200" cy="34" r="2.4"/><circle cx="330" cy="66" r="2.8"/><circle cx="580" cy="140" r="2.4"/></g>
+    <g stroke="#2c1a0b" stroke-width="6">
+      <rect x="60" y="150" width="130" height="90" fill="#c0392b"/><rect x="190" y="150" width="130" height="90" fill="#2e8b8b"/>
+      <rect x="320" y="150" width="130" height="90" fill="#e39a2d"/><rect x="450" y="150" width="130" height="90" fill="#7d5ba6"/></g>
+    <g font-family="Georgia,serif" font-size="19" fill="#f3e9d2" text-anchor="middle">
+      <text x="125" y="202">ruby</text><text x="255" y="202">teal</text><text x="385" y="202">amber</text><text x="515" y="202">violet</text></g></svg></div>
+   <p>Four panes glow against the night, left to right: <b>ruby, teal, amber, violet</b>. A clockmaker who sorted his glass by colour would sort other things the same way…</p>`+foot());}
+
+function vPainting(){show(head("Three moons over the <em>hills</em>","And a plaque beneath")+
+  `<div class="art"><svg viewBox="0 0 640 260"><rect width="640" height="260" fill="#10283f"/>
+    <polygon points="0,260 190,150 330,220 470,140 640,260" fill="#0d332f"/>
+    <g transform="translate(150,88)">${moonSVG(0,76)}</g>
+    <g transform="translate(282,82)">${moonSVG(2,76)}</g>
+    <g transform="translate(414,88)">${moonSVG(1,76)}</g>
+    <g fill="#fff"><circle cx="70" cy="46" r="3"/><circle cx="560" cy="40" r="3"/><circle cx="500" cy="96" r="2.4"/></g></svg></div>
+   <p>The painting shows three moons in a row: <b>crescent, full, half</b>. It feels less like art and more like an instruction.</p>
+   <p>Below it, a brass plaque reads <b>EST. 1847</b> — the year this house, and its locks, were born.</p>`+foot());}
+
+function vDesk(){
+  const watch=`<p>On the desk, a pocket watch lies open. Its hands stopped at <b>11:47</b> — thirteen minutes to midnight, frozen. Scratched inside the lid: <i>“When I stop, make the tall one sing.”</i></p>`;
+  if(!S.drawer){
+    show(head("The clockmaker's <em>desk</em>","Lamplight and loose gears")+watch+
+    (has("brassKey")
+      ?`<p>The right-hand drawer has a small brass lock. Your key looks made for it.</p>`+
+       foot(`<button class="btn" onclick="openDrawer()">Unlock the drawer</button>`)
+      :`<p>The right-hand drawer is locked with a small brass lock. No key in sight — yet.</p>`+foot()));
+  }else show(head("The clockmaker's <em>desk</em>","Drawer open")+watch+
+    `<p>The drawer stands open and empty. Whatever it held, you are carrying.</p>`+foot());
+}
+window.openDrawer=()=>{S.drawer=true;sfx.unlock();give("screwdriver");give("note");
+  say("Inside: a <b>screwdriver</b> and a <b>torn note</b>. Click the note in your inventory to read it.");
+  close();refresh();setTimeout(()=>openView("note"),350);};
+
+function vNote(){show(head("A torn <em>note</em>","In a hurried hand")+
+  `<div class="art"><svg viewBox="0 0 640 230"><rect width="640" height="230" fill="#e9dcbc"/>
+    <g font-family="Georgia,serif" font-size="25" fill="#3c2614">
+    <text x="52" y="66">The spare gear sleeps where the wall breathes.</text>
+    <text x="52" y="116">The tall clock must sing the hour I stopped.</text>
+    <text x="52" y="166">Glass remembers the order of books.</text>
+    <text x="52" y="206" font-style="italic">— E.</text></g></svg></div>
+   <p>Three riddles, three locks. The clockmaker clearly enjoyed this more than he should have.</p>`+foot());}
+
+function vVent(){
+  if(S.vent)show(head("The wall <em>vent</em>","Open and empty")+
+    `<p>The grille hangs by one screw. Behind it, only warm darkness.</p>`+foot());
+  else if(has("screwdriver"))show(head("The wall <em>vent</em>","Where the wall breathes")+
+    `<p>Four screws, one screwdriver. Behind the grille something <b>brass</b> catches the light.</p>`+
+    foot(`<button class="btn" onclick="openVent()">Unscrew the vent</button>`));
+  else show(head("The wall <em>vent</em>","Screwed shut")+
+    `<p>Air sighs through the grille. It is held by four screws, and your fingernails are not the tool for this.</p>`+foot());
+}
+window.openVent=()=>{S.vent=true;sfx.unlock();give("gear");
+  say("A <b>brass gear</b>, oiled and ready. The grandfather clock has been missing exactly this.");
+  close();refresh();};
+
+function clockFaceSVG(h,m){
+  const ha=((h%12)+m/60)*30-90,ma=m*6-90;
+  const hx=110+44*Math.cos(ha*Math.PI/180),hy=110+44*Math.sin(ha*Math.PI/180);
+  const mx=110+66*Math.cos(ma*Math.PI/180),my=110+66*Math.sin(ma*Math.PI/180);
+  let ticks="";for(let i=0;i<12;i++){const a=i*30*Math.PI/180;
+    ticks+=`<line x1="${110+78*Math.cos(a)}" y1="${110+78*Math.sin(a)}" x2="${110+88*Math.cos(a)}" y2="${110+88*Math.sin(a)}" stroke="#8a5d18" stroke-width="${i%3?2:4}"/>`;}
+  return `<svg width="220" height="220" viewBox="0 0 220 220">
+    <circle cx="110" cy="110" r="102" fill="#f3e9d2" stroke="#8a5d18" stroke-width="9"/>${ticks}
+    <line x1="110" y1="110" x2="${hx}" y2="${hy}" stroke="#2c1a0b" stroke-width="9" stroke-linecap="round"/>
+    <line x1="110" y1="110" x2="${mx}" y2="${my}" stroke="#2c1a0b" stroke-width="5.5" stroke-linecap="round"/>
+    <circle cx="110" cy="110" r="9" fill="#b97f26"/></svg>`;
+}
+function vClock(){
+  const gearBtn=S.gearIn?"":(has("gear")
+    ?`<button class="btn" onclick="insertGear()">Fit the brass gear</button>`
+    :`<button class="btn" disabled>Fit the brass gear (missing)</button>`);
+  show(head("The grandfather <em>clock</em>",S.chime?"It has sung":(S.gearIn?"Gear fitted — set the hands":"Silent, missing a gear"))+
+  `<div class="clockwrap"><div id="clockFace">${clockFaceSVG(S.clockH,S.clockM)}</div>
+    <div class="dialbox"><div class="bigtime" id="bigTime">${String(S.clockH).padStart(2,"0")}:${String(S.clockM).padStart(2,"0")}</div>
+    <div class="ctl">
+      <button onclick="adjClock(1,0)">Hour +</button><button onclick="adjClock(-1,0)">Hour −</button>
+      <button onclick="adjClock(0,1)">Min +1</button><button onclick="adjClock(0,-1)">Min −1</button>
+      <button onclick="adjClock(0,5)">Min +5</button><button onclick="adjClock(0,-5)">Min −5</button>
+    </div>
+    <p style="font-size:14px">${S.gearIn?"The gear meshes sweetly. Set the hands, then let it strike.":"Through the glass you can see the empty axle where a gear should be."}</p>
+    </div></div>`+
+  foot(gearBtn+(S.chime?"":`<button class="btn" onclick="strike()">Let it strike</button>`)));
+}
+window.adjClock=(dh,dm)=>{S.clockM+=dm;S.clockH+=dh;
+  while(S.clockM>59){S.clockM-=60;S.clockH++;}while(S.clockM<0){S.clockM+=60;S.clockH--;}
+  S.clockH=((S.clockH-1)%12+12)%12+1;sfx.click();
+  $("#clockFace").innerHTML=clockFaceSVG(S.clockH,S.clockM);
+  $("#bigTime").textContent=String(S.clockH).padStart(2,"0")+":"+String(S.clockM).padStart(2,"0");};
+window.insertGear=()=>{S.gearIn=true;sfx.unlock();
+  say("The gear drops onto its axle with a satisfying <b>clunk</b>. Now the hands matter.");
+  vClock();refresh();};
+window.strike=()=>{
+  if(!S.gearIn){sfx.error();say("You pull the chime cord. Nothing. Without its <b>gear</b>, the clock cannot sing.");close();return;}
+  if(S.clockH===11&&S.clockM===47){S.chime=true;sfx.chime();toast("Lock 1 of 3 released — the chime bolt");
+    say("Eleven forty-seven. The clock <b>sings</b>, and somewhere inside the door a heavy bolt slides back. <b>Lock 1 of 3 is open.</b>");
+    close();refresh();}
+  else{sfx.error();modal.classList.remove("shake");void modal.offsetWidth;modal.classList.add("shake");
+    say("A dull, wrong note. The pocket watch stopped at a very specific time…");}};
+
+const BOOKS=[["ruby","#c0392b","On Ruby"],["teal","#2e8b8b","Tides"],["amber","#e39a2d","Amber Hours"],
+  ["violet","#7d5ba6","Violets"],["navy","#31567d","Charts"],["wine","#6e2430","Cellars"],
+  ["green","#2e6b4f","Herbals"],["brown","#6b4526","Ledgers"]];
+const BOOK_ORDER=["ruby","teal","amber","violet"];
+function vBooks(){
+  if(S.books&&!S.safe){openView("safe");return;}
+  if(S.safe){show(head("The <em>bookshelf</em>","Its secret spent")+
+    `<p>The panel stands slid aside, the safe open and empty. The books look smug.</p>`+foot());return;}
+  const heights=[150,168,142,160,148,164,146,156];
+  show(head("The <em>bookshelf</em>","Pull the right books, in the right order")+
+  `<div class="books">${BOOKS.map((b,i)=>
+    `<button class="book ${S.bookSeq.includes(b[0])?"pulled":""}" style="background:${b[1]};height:${heights[i]}px"
+      onclick="pullBook('${b[0]}')" aria-label="${b[2]} (${b[0]})">${b[2]}</button>`).join("")}</div>
+   <div class="seq">${BOOK_ORDER.map((c,i)=>`<i style="${S.bookSeq[i]?`background:${BOOKS.find(b=>b[0]===S.bookSeq[i])[1]}`:""}"></i>`).join("")}</div>
+   <p style="text-align:center">Four books are a mechanism. The <b>window</b> remembers their order.</p>`+foot());
+}
+window.pullBook=c=>{sfx.click();S.bookSeq.push(c);
+  const ok=S.bookSeq.every((v,i)=>v===BOOK_ORDER[i]);
+  if(!ok){S.bookSeq=[];sfx.error();modal.classList.remove("shake");void modal.offsetWidth;modal.classList.add("shake");
+    say("A book thuds back into place. Wrong order — the mechanism resets.");setTimeout(vBooks,480);return;}
+  if(S.bookSeq.length===4){S.books=true;S.bookSeq=[];stage.classList.add("safeRevealed");sfx.slide();
+    toast("A panel slides aside — a hidden safe!");
+    say("Ruby, teal, amber, violet. The shelf <b>slides</b> — behind it, a steel <b>safe</b> with a keypad.");
+    close();refresh();setTimeout(()=>openView("safe"),650);return;}
+  vBooks();};
+
+function vSafe(){
+  if(S.safe){show(head("The <em>safe</em>","Open and empty")+
+    `<p>Only the ghost of an iron key remains.</p>`+foot());return;}
+  show(head("The hidden <em>safe</em>","Four digits stand between you and the key")+
+  `<div class="codedisp" id="codeDisp">${"•".repeat(S.code.length)||"····"}</div>
+   <div class="pad">${[1,2,3,4,5,6,7,8,9,"C",0,"Del"].map(k=>
+     `<button onclick="padPress('${k}')">${k}</button>`).join("")}</div>
+   <p style="text-align:center">A year this house has worn <b>in plain sight</b> since it was built.</p>`+
+   foot(`<button class="btn" onclick="trySafe()">Open the safe</button>`));
+}
+window.padPress=k=>{sfx.click();
+  if(k==="C")S.code="";else if(k==="Del")S.code=S.code.slice(0,-1);
+  else if(S.code.length<4)S.code+=k;
+  const d=$("#codeDisp");if(d)d.textContent="•".repeat(S.code.length)||"····";};
+window.trySafe=()=>{
+  if(S.code==="1847"){S.safe=true;S.code="";sfx.unlock();give("ironKey");
+    say("1847. The safe sighs open: an <b>iron key</b>, heavy as a promise. To the door.");
+    close();refresh();}
+  else{S.code="";sfx.error();modal.classList.remove("shake");void modal.offsetWidth;modal.classList.add("shake");
+    say("The keypad buzzes, unimpressed. A year, worn in plain sight…");setTimeout(vSafe,480);}};
+
+function vDoor(){
+  const row=(icon,title,sub,open,extra)=>`<div class="lockrow ${open?"open":""}">
+    <div class="ic">${icon}</div><div class="tx"><b>${title}</b><span>${sub}</span></div>
+    ${extra||""}<div class="st">${open?"Open":"Locked"}</div></div>`;
+  const moons=`<div class="moons">${S.moons.map((m,i)=>
+    `<button class="moonbtn" onclick="cycleMoon(${i})" aria-label="Moon ${i+1}: ${MOON_NAMES[m]}">${moonSVG(m,36)}</button>`).join("")}</div>`;
+  const all=S.chime&&S.ironUsed&&S.moonSolved;
+  show(head("The <em>door</em>","Three locks between you and the night")+
+    row("🔔","The chime bolt",S.chime?"Released by the clock's song":"Only the grandfather clock can draw this bolt",S.chime)+
+    row("🗝️","The iron keyhole",S.ironUsed?"The iron key has turned":(has("ironKey")?"Your iron key fits this lock":"A heavy keyhole, waiting for a heavy key"),S.ironUsed,
+        (!S.ironUsed&&has("ironKey"))?`<button class="btn" onclick="useIronKey()">Turn the key</button>`:"")+
+    row("🌙","The moon dial","Click each moon. The painting knows the order",S.moonSolved,moons)+
+    foot(all?`<button class="btn" onclick="escape()">Open the door &amp; escape</button>`:""));
+}
+window.cycleMoon=i=>{S.moons[i]=(S.moons[i]+1)%3;sfx.click();
+  if(S.moons.join()=== "0,2,1"&&!S.moonSolved){S.moonSolved=true;sfx.unlock();
+    toast("Lock 3 of 3 released — the moon dial");
+    say("Crescent, full, half. The dial clicks home. <b>The moon lock is open.</b>");}
+  vDoor();refresh();};
+window.useIronKey=()=>{S.ironUsed=true;sfx.unlock();toast("Lock 2 of 3 released — the iron key");
+  say("The iron key turns like it was oiled yesterday. <b>The key lock is open.</b>");vDoor();refresh();};
+window.escape=()=>{S.escaped=true;stage.classList.add("escaped");sfx.win();close();
+  $("#endTime").textContent=fmt(S.seconds);$("#endHints").textContent=S.hints;
+  $("#endStars").innerHTML=S.hints===0?"★★★":(S.hints<=2?"★★☆":"★☆☆");
+  setTimeout(()=>$("#ending").classList.add("show"),700);refresh();};
+
+/* ---------- hints / restart ---------- */
+function hint(){if(S.escaped)return;S.hints++;S.started=true;sfx.click();
+  let t;
+  if(!S.rug)t="Hint: the cat already told you. Check the <b>curled rug corner</b>.";
+  else if(!S.drawer)t="Hint: small brass keys open small brass locks — try the <b>desk drawer</b>.";
+  else if(!S.vent)t="Hint: “where the wall breathes” — the <b>vent</b>, with the screwdriver.";
+  else if(!S.gearIn)t="Hint: the gear belongs in the <b>grandfather clock</b>.";
+  else if(!S.chime)t="Hint: set the clock to the pocket watch's dying minute, <b>11:47</b>, then strike.";
+  else if(!S.books)t="Hint: window panes left to right — <b>ruby, teal, amber, violet</b> — pull those books.";
+  else if(!S.safe)t="Hint: the plaque under the painting: <b>EST. 1847</b>.";
+  else if(!S.ironUsed&&!S.moonSolved)t="Hint: at the door, turn the <b>iron key</b>, then set the moons to <b>crescent, full, half</b>.";
+  else if(!S.ironUsed)t="Hint: take the <b>iron key</b> to the door and turn it.";
+  else if(!S.moonSolved)t="Hint: the painting's moons — <b>crescent, full, half</b>. Click to cycle.";
+  else t="Hint: everything is open. Walk out.";
+  say(t);}
+$("#hintBtn").onclick=hint;
+$("#soundBtn").onclick=e=>{soundOn=!soundOn;e.currentTarget.textContent=soundOn?"Sound: on":"Sound: off";};
+function restart(){S=freshState();stage.classList.remove("escaped","safeRevealed","rugLifted");
+  $("#ending").classList.remove("show");$("#timer").textContent="00:00";close();
+  say("Midnight is coming. The door has <b>three locks</b>, and the room is full of answers. Start searching.");
+  refresh();}
+$("#restartBtn").onclick=restart;
+$("#againBtn").onclick=restart;
+
+buildHotspots();refresh();
+say("You wake in the clockmaker's workshop. The door is locked <b>three ways</b>, and midnight is coming. Click the glowing points to search the room.");
+</script>
+</body>
+</html>
